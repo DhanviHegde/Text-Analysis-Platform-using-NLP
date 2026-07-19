@@ -2,6 +2,7 @@ import streamlit as st
 import numpy as np
 import pandas as pd
 import plotly.express as px
+from csv_helpers import find_text_column
 from text_cleaner import clean_text, clean_text_spacy
 from nlp_functions import show_wordcloud , plot_top_ngrams_bar_chart,detect_emotions,detect_overall_sentiment_avg,classify_custom,summarize_large_text
 
@@ -126,16 +127,38 @@ if a=="Analyze CSV File":
             selected_value= st.multiselect(f"Choose value(s) from '{column_name}':", unique_vals)
 
             #select the column that is textual column
-            text_processing_column= st.selectbox("Select a column for text analysis:", df.columns)
+            detected_text_column = find_text_column(df.columns)
+            default_text_index = (
+                list(df.columns).index(detected_text_column)
+                if detected_text_column in df.columns
+                else 0
+            )
+            text_processing_column= st.selectbox(
+                "Select a column for text analysis:",
+                df.columns,
+                index=default_text_index
+            )
+            st.caption(
+                "Common export fields such as tweet_text, full_text, "
+                "review_text, review, text, content, comment, and message "
+                "are detected automatically."
+            )
 
         # filtering
-            if selected_value:
-                filtered_df=  df[df[column_name].isin(selected_value)]
-                filtered_df= filtered_df[text_processing_column]
+            if selected_value or text_processing_column:
+                if selected_value:
+                    filtered_df=  df[df[column_name].isin(selected_value)]
+                else:
+                    filtered_df= df
+                filtered_df= filtered_df[text_processing_column].dropna().astype(str).str.strip()
+                filtered_df= filtered_df[filtered_df != ""]
+                if filtered_df.empty:
+                    st.warning("No text found in the selected column and filters.")
+                    st.stop()
                 st.subheader("Filtered Data")
                 st.dataframe(filtered_df)
                 st.divider()
-                text= " ".join(filtered_df.dropna().astype(str))
+                text= " ".join(filtered_df)
 
                 # CLEANING OF TEXT
                 cleaned = clean_text(text)
